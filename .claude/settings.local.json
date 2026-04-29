@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /c/Users/itaux/Downloads/ventas-precios-app-1/backend -maxdepth 3 -name *.py -not -path */venv/*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(npx tsc:*)",
+      "Bash(npx skills:*)",
+      "Bash(cmd /c \"npx skills add https://github.com/microsoft/playwright-cli --skill playwright-cli 2>&1\")",
+      "Bash(cmd /c \"npx skills add https://github.com/microsoft/playwright-cli --skill playwright-cli\")",
+      "Bash(cmd /c \"npx skills add https://github.com/microsoft/playwright-cli --skill playwright-cli 2>&1 && echo DONE\")",
+      "Bash(cmd /c \"npx --yes playwright install chromium 2>&1\")",
+      "Bash(cmd /c \"node -e \\\\\"console.log\\('node works'\\)\\\\\" 2>&1\")",
+      "Bash(npx playwright-cli:*)",
+      "Bash(npx playwright:*)",
+      "Bash(where node:*)",
+      "Bash(where npx:*)",
+      "Bash(cmd /c \"npx playwright --version\" 2>&1)",
+      "Bash(cmd /c \"npx.cmd playwright --version\" 2>&1)",
+      "Bash(cmd /c \"npx.cmd @playwright/test --version 2>&1\")",
+      "Bash(node:*)",
+      "Bash(node -e \"require\\(''../node_modules/playwright''\\)\")",
+      "Bash(where python:*)",
+      "Bash(python -c \"import sqlite3; conn=sqlite3.connect\\(''C:/Users/itaux/Downloads/ventas-precios-app-1/backend/ventas_precios.db''\\); rows=conn.execute\\(''SELECT email, rol FROM usuarios LIMIT 10''\\).fetchall\\(\\); [print\\(r\\) for r in rows]; conn.close\\(\\)\")",
+      "Bash(python:*)",
+      "Bash(C:/Users/itaux/Downloads/ventas-precios-app-1/backend/venv/Scripts/python.exe -c \"\nimport bcrypt, sqlite3\nh = bcrypt.hashpw\\(b'admin123', bcrypt.gensalt\\(\\)\\).decode\\(\\)\nprint\\('hash:', h\\)\nconn = sqlite3.connect\\('C:/Users/itaux/Downloads/ventas-precios-app-1/backend/ventas_precios.db'\\)\nconn.execute\\(\\\\\"UPDATE usuario SET password_hash=? WHERE email='admin@kao.com'\\\\\", \\(h,\\)\\)\nconn.commit\\(\\)\nconn.close\\(\\)\nprint\\('Done'\\)\n\" 2>&1)",
+      "Bash(C:/Users/itaux/Downloads/ventas-precios-app-1/backend/venv/Scripts/pip.exe list:*)",
+      "Bash(findstr -i bcrypt)",
+      "Bash(\"C:\\\\Users\\\\itaux\\\\Downloads\\\\ventas-precios-app-1\\\\backend\\\\venv\\\\Scripts\\\\python.exe\" -m pip list 2>&1)"
+    ]
+  }
+}
