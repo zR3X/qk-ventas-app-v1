@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type FilterField = 'vendedor' | 'cliente' | 'material' | 'planta' | 'status' | 'fechaDesde' | 'fechaHasta'
+export type FilterField = 'vendedor' | 'cliente' | 'material' | 'status' | 'fechaDesde' | 'fechaHasta'
 
 export interface FilterChip {
   field: FilterField
@@ -32,7 +32,7 @@ export const usePreciosFilterStore = create<PreciosFilterStore>((set) => ({
         : [...s.chips, chip],
     })),
   removeChip: (field) => set((s) => ({ chips: s.chips.filter((c) => c.field !== field) })),
-  clearAll: () => set({ chips: [], text: '' }),
+  clearAll: () => set((s) => (s.chips.length === 0 && s.text === '' ? s : { chips: [], text: '' })),
   setOptions: (field, opts) =>
     set((s) => ({ options: { ...s.options, [field]: opts } })),
 }))

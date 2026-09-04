@@ -1,4 +1,5 @@
 fastapi
+sqlalchemy
 uvicorn[standard]
 python-jose[cryptography]
 bcrypt

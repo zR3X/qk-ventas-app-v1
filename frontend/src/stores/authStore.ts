@@ -4,6 +4,7 @@ interface Usuario {
   id: number
   nombre: string
   rol: string
+  codigo_empleado?: string | null
 }
 
 interface AuthState {

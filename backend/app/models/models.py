@@ -33,6 +33,8 @@ class Usuario(Base):
     rol             : Mapped[RolUsuario]           = mapped_column(Enum(RolUsuario), nullable=False)
     activo          : Mapped[Optional[bool]]       = mapped_column(Boolean, default=True)
     creado_por      : Mapped[Optional[int]]        = mapped_column(nullable=True)
+    reset_codigo_hash: Mapped[Optional[str]]       = mapped_column(String(256), nullable=True)
+    reset_codigo_expira: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at      : Mapped[Optional[datetime]]   = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at      : Mapped[Optional[datetime]]   = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -82,7 +84,7 @@ class TablaGeneral(Base):
     fk_cliente             : Mapped[int]                = mapped_column(nullable=False)
     fk_punto_entrega       : Mapped[int]                = mapped_column(nullable=False)
     fk_material            : Mapped[int]                = mapped_column(nullable=False)
-    fk_planta              : Mapped[int]                = mapped_column(nullable=False)
+    fk_planta              : Mapped[Optional[int]]       = mapped_column(nullable=True)
     moneda_base            : Mapped[Optional[str]]      = mapped_column(String(10))
     precio_base            : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6))
     precio_exworks_mxn     : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6))
@@ -126,17 +128,51 @@ class Ysd549(Base):
     created_at         : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Ysd499(Base):
+    __tablename__ = "ysd499"
+    id                 : Mapped[int]                = mapped_column(primary_key=True, index=True)
+    llave_sap          : Mapped[str]                = mapped_column(String(120), unique=True, nullable=False)
+    sales_org          : Mapped[Optional[str]]      = mapped_column(String(20))
+    partner_func       : Mapped[Optional[str]]      = mapped_column(String(20))
+    customer           : Mapped[Optional[str]]      = mapped_column(String(30))
+    customer_desc      : Mapped[Optional[str]]      = mapped_column(String(200))
+    material_raw       : Mapped[Optional[str]]      = mapped_column(String(30))
+    material_desc      : Mapped[Optional[str]]      = mapped_column(String(300))
+    sbu                : Mapped[Optional[str]]      = mapped_column(String(50))
+    business_field     : Mapped[Optional[str]]      = mapped_column(String(50))
+    pod_rel            : Mapped[Optional[str]]      = mapped_column(String(20))
+    mns_of_trans       : Mapped[Optional[str]]      = mapped_column(String(30))
+    def_sales_ptr      : Mapped[Optional[str]]      = mapped_column(String(30))
+    source_plant       : Mapped[Optional[str]]      = mapped_column(String(20))
+    personnel_no       : Mapped[Optional[str]]      = mapped_column(String(30))
+    name_of_emp        : Mapped[Optional[str]]      = mapped_column(String(200))
+    rspo_flg           : Mapped[Optional[str]]      = mapped_column(String(10))
+    del_flag           : Mapped[Optional[str]]      = mapped_column(String(10))
+    cargado_por        : Mapped[int]                = mapped_column(nullable=False)
+    created_at         : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Simulacion(Base):
     __tablename__ = "simulacion"
     id                      : Mapped[int]                = mapped_column(primary_key=True, index=True)
     llave_sap               : Mapped[str]                = mapped_column(String(50), nullable=False)
     material_raw            : Mapped[Optional[str]]      = mapped_column(String(20))
     material_descripcion    : Mapped[Optional[str]]      = mapped_column(String(300))
+    val_class               : Mapped[Optional[str]]      = mapped_column(String(50))
+    val_class_descrip       : Mapped[Optional[str]]      = mapped_column(String(200))
+    pro_type                : Mapped[Optional[str]]      = mapped_column(String(50))
+    pro_type_descrip        : Mapped[Optional[str]]      = mapped_column(String(200))
     planta_raw              : Mapped[Optional[str]]      = mapped_column(String(20))
+    base_unit               : Mapped[Optional[str]]      = mapped_column(String(20))
     periodo                 : Mapped[Optional[str]]      = mapped_column(String(20))
     total_stock             : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 4), default=0)
+    fixed_cost_actual       : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
+    variable_cost_actual    : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
+    full_cost_actual        : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
+    fixed_cost_esperado     : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
     costo_variable_esperado : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
     costo_total_esperado    : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
+    var_variable            : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), default=0)
     cargado_por             : Mapped[int]                = mapped_column(nullable=False)
     created_at              : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -149,6 +185,30 @@ class TipoCambio(Base):
     tasa        : Mapped[Decimal]            = mapped_column(Numeric(18, 6), nullable=False)
     cargado_por : Mapped[int]                = mapped_column(nullable=False)
     created_at  : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FiltroFavorito(Base):
+    __tablename__ = "filtro_favorito"
+    id           : Mapped[int]                = mapped_column(primary_key=True, index=True)
+    fk_usuario   : Mapped[int]                = mapped_column(nullable=False)
+    nombre       : Mapped[str]                = mapped_column(String(100), nullable=False)
+    filtros_json : Mapped[str]                = mapped_column(Text, nullable=False)
+    created_at   : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PrecioHistorial(Base):
+    __tablename__ = "precio_historial"
+    id                 : Mapped[int]                = mapped_column(primary_key=True, index=True)
+    fk_tabla_general   : Mapped[int]                = mapped_column(nullable=False, index=True)
+    fk_cliente         : Mapped[int]                = mapped_column(nullable=False, index=True)
+    fk_material        : Mapped[int]                = mapped_column(nullable=False, index=True)
+    tipo               : Mapped[str]                = mapped_column(String(20), nullable=False)
+    precio_base        : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), nullable=True)
+    moneda_base        : Mapped[Optional[str]]      = mapped_column(String(10), nullable=True)
+    precio_exworks_mxn : Mapped[Optional[Decimal]]  = mapped_column(Numeric(18, 6), nullable=True)
+    notas              : Mapped[Optional[str]]      = mapped_column(Text, nullable=True)
+    fk_usuario         : Mapped[int]                = mapped_column(nullable=False)
+    created_at         : Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AuditLog(Base):

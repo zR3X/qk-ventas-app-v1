@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type SimFilterField = 'planta' | 'tendencia' | 'materialCodigo' | 'materialNombre' | 'costoMin' | 'costoMax'
+export type SimFilterField = 'tendencia'
 
 export interface SimFilterChip {
   field: SimFilterField
@@ -10,17 +10,18 @@ export interface SimFilterChip {
 }
 
 interface SimulacionFilterStore {
+  text: string
   chips: SimFilterChip[]
-  options: Partial<Record<SimFilterField, string[]>>
+  setText: (text: string) => void
   upsertChip: (chip: SimFilterChip) => void
   removeChip: (field: SimFilterField) => void
   clearAll: () => void
-  setOptions: (field: SimFilterField, opts: string[]) => void
 }
 
 export const useSimulacionFilterStore = create<SimulacionFilterStore>((set) => ({
+  text: '',
   chips: [],
-  options: {},
+  setText: (text) => set({ text }),
   upsertChip: (chip) =>
     set((s) => ({
       chips: s.chips.some((c) => c.field === chip.field)
@@ -28,7 +29,5 @@ export const useSimulacionFilterStore = create<SimulacionFilterStore>((set) => (
         : [...s.chips, chip],
     })),
   removeChip: (field) => set((s) => ({ chips: s.chips.filter((c) => c.field !== field) })),
-  clearAll: () => set({ chips: [] }),
-  setOptions: (field, opts) =>
-    set((s) => ({ options: { ...s.options, [field]: opts } })),
+  clearAll: () => set((s) => (s.chips.length === 0 && s.text === '' ? s : { chips: [], text: '' })),
 }))

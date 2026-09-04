@@ -13,15 +13,15 @@ def obtener_tipo_cambio(db: Session, periodo: str, moneda: str) -> Decimal:
     defaults = {"MXN": Decimal("1"), "USD": Decimal("17.7"), "EUR": Decimal("20.5"), "YEN": Decimal("0.12")}
     return defaults.get(moneda, Decimal("1"))
 
-def obtener_costo_variable(db: Session, codigo_material: str, codigo_planta: str) -> Optional[Decimal]:
+def obtener_costo_variable(db: Session, codigo_material: str) -> Optional[Decimal]:
     result = db.execute(
         text("""
             SELECT costo_variable_esperado
             FROM simulacion
-            WHERE llave_sap = :llave
+            WHERE material_raw = :material
             ORDER BY created_at DESC LIMIT 1
         """),
-        {"llave": f"{codigo_material}{codigo_planta}"}
+        {"material": codigo_material}
     ).fetchone()
     if result and result[0]:
         return Decimal(str(result[0]))

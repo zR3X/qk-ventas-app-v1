@@ -1,157 +1,306 @@
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
-import { LayoutDashboard, TrendingUp, Users, Upload, FileText, LogOut, Package, DollarSign, BarChart2 } from 'lucide-react'
+import { useSidebarStore } from '../stores/sidebarStore'
+import { useIsMobile } from '../hooks/useMediaQuery'
+import api from '../services/api'
+import {
+  TrendingUp, Users, Upload, FileText, LogOut, Plus,
+  BarChart2, PanelLeftClose, PanelLeftOpen, X, ClipboardCheck, UserCircle,
+} from 'lucide-react'
 
-const mainItems = [
-  { icon: LayoutDashboard, label: 'Dashboard',        path: '/dashboard',   roles: ['administrador', 'vendedor', 'actualizador_precio', 'actualizador_simulacion'] },
-  { icon: TrendingUp,      label: 'Tabla de Precios', path: '/precios',     roles: ['administrador', 'vendedor', 'actualizador_precio', 'actualizador_simulacion'] },
-  { icon: BarChart2,       label: 'Simulación',       path: '/simulacion',  roles: ['administrador', 'vendedor', 'actualizador_precio', 'actualizador_simulacion'] },
-  { icon: Package,         label: 'Materiales',       path: '/materiales',  roles: ['administrador', 'vendedor'] },
+interface NavItem {
+  icon: typeof TrendingUp
+  label: string
+  path: string
+  roles: string[]
+}
+
+const mainItems: NavItem[] = [
+  { icon: TrendingUp, label: 'Precios',    path: '/precios',    roles: ['administrador', 'vendedor', 'actualizador_precio'] },
+  { icon: BarChart2,  label: 'Simulación', path: '/simulacion', roles: ['administrador', 'vendedor', 'actualizador_simulacion'] },
 ]
-const adminItems = [
-  { icon: Upload,     label: 'Archivos SAP',    path: '/archivos',     roles: ['administrador', 'actualizador_precio', 'actualizador_simulacion'] },
-  { icon: DollarSign, label: 'Tipos de cambio', path: '/tipos-cambio', roles: ['administrador', 'actualizador_simulacion'] },
-  { icon: Users,      label: 'Usuarios',        path: '/usuarios',     roles: ['administrador'] },
-  { icon: FileText,   label: 'Auditoría',       path: '/auditoria',    roles: ['administrador'] },
+
+const adminItems: NavItem[] = [
+  { icon: ClipboardCheck, label: 'Revisiones',   path: '/precios/revisiones', roles: ['administrador'] },
+  { icon: Upload,         label: 'Archivos SAP', path: '/archivos',  roles: ['administrador', 'vendedor', 'actualizador_precio', 'actualizador_simulacion'] },
+  { icon: Users,          label: 'Usuarios',     path: '/usuarios',  roles: ['administrador'] },
+  { icon: FileText,       label: 'Auditoría',    path: '/auditoria', roles: ['administrador'] },
 ]
 
 export default function Sidebar() {
   const navigate   = useNavigate()
   const location   = useLocation()
-  const { usuario, logout } = useAuthStore()
+  const isMobile   = useIsMobile()
+  const { usuario, logout, token } = useAuthStore()
+  const { collapsed, toggle, mobileOpen, closeMobile } = useSidebarStore()
+  const [pendientesCount, setPendientesCount] = useState(0)
 
-  const handleLogout = () => { logout(); navigate('/login') }
+  const desktopCollapsed = !isMobile && collapsed
+  const rol = usuario?.rol || ''
+  const canCreatePrecio = ['vendedor', 'administrador'].includes(rol)
+  const isAdmin = rol === 'administrador'
+
+  useEffect(() => {
+    closeMobile()
+  }, [location.pathname, closeMobile])
+
+  useEffect(() => {
+    if (!isMobile) closeMobile()
+  }, [isMobile, closeMobile])
+
+  useEffect(() => {
+    if (!isMobile || !mobileOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [isMobile, mobileOpen])
+
+  useEffect(() => {
+    if (!token || !isAdmin) {
+      setPendientesCount(0)
+      return
+    }
+    let cancelled = false
+    const load = () => {
+      api.get('/tabla-general/pendientes/count')
+        .then(res => {
+          if (!cancelled) setPendientesCount(res.data?.count ?? 0)
+        })
+        .catch(() => {
+          if (!cancelled) setPendientesCount(0)
+        })
+    }
+    load()
+    const onInvalidate = () => load()
+    window.addEventListener('pendientes-invalidate', onInvalidate)
+    const interval = window.setInterval(load, 60_000)
+    return () => {
+      cancelled = true
+      window.removeEventListener('pendientes-invalidate', onInvalidate)
+      window.clearInterval(interval)
+    }
+  }, [token, isAdmin])
+
+  const handleLogout = () => { logout(); closeMobile(); navigate('/login') }
   const initials = usuario?.nombre.split(' ').slice(0, 2).map(n => n[0]).join('') || 'U'
 
-  const renderItem = (item: typeof mainItems[0]) => {
-    const active =
-      location.pathname === item.path ||
-      (item.path === '/precios' && location.pathname.startsWith('/precios'))
+  const hardRefresh = async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.map(k => caches.delete(k)))
+      }
+    } catch { /* ignore */ }
+    const url = new URL(window.location.href)
+    url.searchParams.set('_r', String(Date.now()))
+    window.location.replace(url.toString())
+  }
+
+  const go = (path: string) => {
+    navigate(path)
+    closeMobile()
+  }
+
+  const isItemActive = (item: NavItem) => {
+    const isRevisiones = item.path === '/precios/revisiones'
+    const fromRevisiones =
+      (location.state as { from?: string } | null)?.from === 'revisiones'
+      || new URLSearchParams(location.search).get('from') === 'revisiones'
+    const onPrecioDetalle = /^\/precios\/\d+/.test(location.pathname)
+    if (isRevisiones) {
+      return location.pathname === '/precios/revisiones' || (onPrecioDetalle && fromRevisiones)
+    }
+    return location.pathname === item.path ||
+      (item.path === '/precios' &&
+        location.pathname.startsWith('/precios/') &&
+        location.pathname !== '/precios/revisiones' &&
+        location.pathname !== '/precios/nuevo' &&
+        !(onPrecioDetalle && fromRevisiones) &&
+        !location.pathname.startsWith('/precios-referencia'))
+  }
+
+  const primaryCta = (() => {
+    if (canCreatePrecio) {
+      return {
+        label: 'Nueva combinación',
+        path: '/precios/nuevo',
+        title: 'Nueva combinación',
+      }
+    }
+    if (isAdmin && pendientesCount > 0) {
+      return {
+        label: `Revisiones (${pendientesCount})`,
+        path: '/precios/revisiones',
+        title: `${pendientesCount} revisiones pendientes`,
+      }
+    }
+    return null
+  })()
+
+  const renderItem = (item: NavItem) => {
+    const active = isItemActive(item)
+    const isRevisiones = item.path === '/precios/revisiones'
+    const badge = isRevisiones ? pendientesCount : 0
+    const tip = `${item.label}${badge ? ` (${badge})` : ''}`
 
     return (
       <button
         key={item.path}
-        onClick={() => navigate(item.path)}
-        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 text-left"
-        style={{
-          background: active ? 'var(--c-sidebar-active)' : 'transparent',
-          border: 'none',
-          cursor: 'pointer',
-        }}
-        onMouseEnter={e => {
-          if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'var(--c-sidebar-hover)'
-        }}
-        onMouseLeave={e => {
-          if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'
-        }}
+        type="button"
+        onClick={() => go(item.path)}
+        title={desktopCollapsed ? tip : undefined}
+        className={`qk-nav-item${active ? ' is-active' : ''}`}
       >
-        <item.icon
-          size={15}
-          style={{
-            color: active ? 'var(--c-sidebar-icon-active)' : 'var(--c-sidebar-icon)',
-            flexShrink: 0,
-            transition: 'color 0.15s',
-          }}
-        />
-        <span
-          className="text-[13px] font-medium"
-          style={{ color: active ? 'var(--c-sidebar-text-active)' : 'var(--c-sidebar-text)', transition: 'color 0.15s' }}
-        >
-          {item.label}
+        <span className="qk-nav-icon-wrap">
+          <item.icon
+            size={16}
+            strokeWidth={active ? 2.45 : 2}
+            className="qk-nav-icon"
+          />
+          {badge > 0 && (
+            <span className="qk-nav-badge qk-nav-badge--dot">
+              {badge > 99 ? '99+' : badge}
+            </span>
+          )}
         </span>
+        <span className="qk-sidebar-fade qk-nav-label">{item.label}</span>
+        {badge > 0 && (
+          <span className="qk-sidebar-fade qk-nav-badge qk-nav-badge--pill">
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
       </button>
     )
   }
 
-  const visibleMain  = mainItems.filter(i => i.roles.includes(usuario?.rol || ''))
-  const visibleAdmin = adminItems.filter(i => i.roles.includes(usuario?.rol || ''))
+  const visibleMain  = mainItems.filter(i => i.roles.includes(rol))
+  const visibleAdmin = adminItems.filter(i => i.roles.includes(rol))
 
-  return (
-    <div
-      className="flex-shrink-0 flex flex-col"
-      style={{ width: 224, background: 'var(--c-sidebar)', borderRight: '1px solid var(--c-sidebar-border)' }}
+  const panel = (
+    <aside
+      className={`qk-sidebar${desktopCollapsed ? ' is-collapsed' : ''}${isMobile ? ' is-mobile' : ''}`}
+      aria-label="Navegación principal"
     >
-      {/* Brand */}
-      <div className="px-4 py-[18px]" style={{ borderBottom: '1px solid var(--c-sidebar-border)' }}>
-        <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ background: 'rgba(165,180,252,0.12)', border: '1px solid rgba(165,180,252,0.18)' }}
+      <div className="qk-sidebar-head">
+        <button
+          type="button"
+          onClick={hardRefresh}
+          title="Actualizar aplicación (recarga forzada)"
+          className="qk-sidebar-brand"
+        >
+          <img
+            src="/logo-kao.png"
+            alt="KAO"
+            width={80}
+            height={22}
+            className="qk-sidebar-logo"
+          />
+          <span className="qk-sidebar-fade qk-sidebar-brand-text">
+            <span className="qk-sidebar-brand-title">QUIMI-KAO</span>
+            <span className="qk-sidebar-brand-sub">Ventas Precios</span>
+          </span>
+        </button>
+
+        {isMobile ? (
+          <button
+            type="button"
+            onClick={closeMobile}
+            title="Cerrar menú"
+            className="qk-sidebar-toggle"
+            aria-label="Cerrar menú"
           >
-            <TrendingUp size={15} color="#a5b4fc" />
-          </div>
-          <div>
-            <p
-              className="text-[13px] font-bold text-white leading-tight"
-              style={{ fontFamily: 'Red Hat Display, sans-serif', letterSpacing: '-0.01em' }}
-            >
-              Ventas Precios
-            </p>
-            <p className="text-[10px] mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>KAO Corporation</p>
-          </div>
-        </div>
+            <X size={16} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={toggle}
+            title={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+            className="qk-sidebar-toggle"
+            aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+          >
+            {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+          </button>
+        )}
       </div>
 
-      {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-0.5">
+      <nav className="qk-sidebar-nav">
         {visibleMain.map(renderItem)}
 
         {visibleAdmin.length > 0 && (
           <>
-            <div className="mt-5 mb-2 px-1">
-              <p
-                className="text-[10px] font-bold uppercase tracking-widest"
-                style={{ color: 'var(--c-sidebar-section)' }}
-              >
-                Administración
-              </p>
+            <div className="qk-sidebar-section">
+              <p className="qk-sidebar-fade qk-sidebar-section-label">Administración</p>
+              <div className="qk-sidebar-section-rule" aria-hidden />
             </div>
             {visibleAdmin.map(renderItem)}
           </>
         )}
-      </div>
+      </nav>
 
-      {/* User + Logout */}
-      <div className="px-3 py-3" style={{ borderTop: '1px solid var(--c-sidebar-border)' }}>
-        <div
-          className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg mb-1"
-          style={{ background: 'var(--c-sidebar-user-bg)' }}
-        >
-          <div
-            className="w-7 h-7 rounded-full flex items-center justify-center text-white flex-shrink-0"
-            style={{
-              background: 'linear-gradient(135deg, #4f46e5 0%, #818cf8 100%)',
-              fontSize: 10,
-              fontWeight: 700,
-            }}
+      <div className="qk-sidebar-foot">
+        {primaryCta && (
+          <button
+            type="button"
+            onClick={() => go(primaryCta.path)}
+            title={desktopCollapsed ? primaryCta.title : undefined}
+            className="qk-sidebar-cta"
           >
-            {initials}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-[12px] font-semibold text-white truncate">{usuario?.nombre}</p>
-            <p className="text-[10px] capitalize truncate" style={{ color: 'rgba(255,255,255,0.35)', marginTop: 1 }}>
-              {usuario?.rol?.replace(/_/g, ' ')}
-            </p>
-          </div>
-        </div>
+            <Plus size={18} strokeWidth={2.5} className="qk-sidebar-cta-icon" />
+            <span className="qk-sidebar-fade qk-sidebar-cta-label">{primaryCta.label}</span>
+          </button>
+        )}
 
         <button
+          type="button"
+          onClick={() => { navigate('/mi-cuenta'); closeMobile() }}
+          className={`qk-sidebar-user${location.pathname === '/mi-cuenta' ? ' is-active' : ''}`}
+          title={desktopCollapsed ? `${usuario?.nombre ?? ''} · Mi cuenta` : undefined}
+        >
+          <span className="qk-sidebar-avatar">{initials}</span>
+          <span className="qk-sidebar-fade qk-sidebar-user-meta">
+            <span className="qk-sidebar-user-name">{usuario?.nombre}</span>
+            <span className="qk-sidebar-user-role">{usuario?.rol?.replace(/_/g, ' ')}</span>
+          </span>
+          <UserCircle size={14} className="qk-sidebar-fade qk-sidebar-user-glyph" />
+        </button>
+
+        <button
+          type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150"
-          style={{ color: 'var(--c-sidebar-text)', background: 'transparent', border: 'none', cursor: 'pointer' }}
-          onMouseEnter={e => {
-            ;(e.currentTarget as HTMLButtonElement).style.color = '#fca5a5'
-            ;(e.currentTarget as HTMLButtonElement).style.background = 'rgba(252,165,165,0.08)'
-          }}
-          onMouseLeave={e => {
-            ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--c-sidebar-text)'
-            ;(e.currentTarget as HTMLButtonElement).style.background = 'transparent'
-          }}
+          title={desktopCollapsed ? 'Cerrar sesión' : undefined}
+          className="qk-sidebar-logout"
         >
           <LogOut size={13} />
-          <span className="text-[12px] font-medium">Cerrar sesión</span>
+          <span className="qk-sidebar-fade">Cerrar sesión</span>
         </button>
       </div>
+    </aside>
+  )
+
+  if (isMobile) {
+    return (
+      <>
+        {mobileOpen && (
+          <div
+            className="qk-sidebar-backdrop"
+            onClick={closeMobile}
+            aria-hidden
+          />
+        )}
+        <div
+          className={`qk-sidebar-drawer${mobileOpen ? ' is-open' : ''}`}
+        >
+          {panel}
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <div className="qk-sidebar-shell">
+      {panel}
     </div>
   )
 }

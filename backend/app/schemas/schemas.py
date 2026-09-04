@@ -7,12 +7,32 @@ class LoginRequest(BaseModel):
     email: str
     password: str
 
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    codigo: str
+    password_nueva: str
+
+
+class ChangePasswordRequest(BaseModel):
+    password_actual: str
+    password_nueva: str
+
+
+class MessageResponse(BaseModel):
+    mensaje: str
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     rol: str
     nombre: str
     id: int
+    codigo_empleado: Optional[str] = None
 
 class UsuarioCreate(BaseModel):
     codigo_empleado: Optional[str] = None
@@ -41,13 +61,12 @@ class UsuarioResponse(BaseModel):
         from_attributes = True
 
 class TablaGeneralCreate(BaseModel):
-    fk_planta: int
     fk_cliente: int
     fk_punto_entrega: int
     fk_material: int
     moneda_base: str
     precio_base: Decimal
-    costo_flete: Optional[Decimal] = None
+    costo_flete: Decimal
     periodo_inicio: Optional[str] = None
     periodo_fin: Optional[str] = None
 
@@ -65,7 +84,7 @@ class TablaGeneralResponse(BaseModel):
     fk_cliente: int
     fk_punto_entrega: int
     fk_material: int
-    fk_planta: int
+    fk_planta: Optional[int] = None
     moneda_base: Optional[str]
     precio_base: Optional[Decimal]
     precio_exworks_mxn: Optional[Decimal]
@@ -82,6 +101,41 @@ class TablaGeneralResponse(BaseModel):
     dist_ch: Optional[str]
     precio_actual_ysd: Optional[Decimal]
     moneda_actual_ysd: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+class FiltroFavoritoCreate(BaseModel):
+    nombre: str
+    filtros_json: str
+
+class FiltroFavoritoUpdate(BaseModel):
+    nombre: Optional[str] = None
+    filtros_json: Optional[str] = None
+
+class FiltroFavoritoResponse(BaseModel):
+    id: int
+    nombre: str
+    filtros_json: str
+    created_at: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+class RevisionCreate(BaseModel):
+    notas: Optional[str] = None
+
+class PrecioHistorialResponse(BaseModel):
+    id: int
+    fk_tabla_general: int
+    tipo: str
+    precio_base: Optional[Decimal] = None
+    moneda_base: Optional[str] = None
+    precio_exworks_mxn: Optional[Decimal] = None
+    notas: Optional[str] = None
+    fk_usuario: int
+    usuario: Optional[str] = None
+    created_at: Optional[str] = None
 
     class Config:
         from_attributes = True

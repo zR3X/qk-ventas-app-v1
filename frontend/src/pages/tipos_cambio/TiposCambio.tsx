@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Save, Plus } from 'lucide-react'
 import Layout from '../../components/Layout'
+import ThemeToggle from '../../components/ThemeToggle'
 import MonthPicker from '../../components/MonthPicker'
+import { invalidateTiposCambioCache } from '../../components/TiposCambioNav'
 import api from '../../services/api'
 
 interface TipoCambio { id: number; periodo: string; moneda: string; tasa: string }
@@ -17,8 +19,18 @@ export default function TiposCambio() {
   const [saving, setSaving] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
-  const [periodo, setPeriodo] = useState('Mar 2026')
+  const [periodo, setPeriodo] = useState(() => {
+    const now = new Date()
+    const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
+    return `${meses[now.getMonth()]} ${now.getFullYear()}`
+  })
   const [tasas, setTasas] = useState<Record<string, string>>({ USD: '17.7', EUR: '20.5', YEN: '0.12', MXN: '1.0' })
+
+  const periodoActualLabel = () => {
+    const now = new Date()
+    const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
+    return `${meses[now.getMonth()]} ${now.getFullYear()}`
+  }
 
   const cargar = async () => {
     try {
@@ -33,7 +45,10 @@ export default function TiposCambio() {
     setSaving(true); setMensaje(''); setError('')
     try {
       await Promise.all(monedas.map(m => api.post('/tipos-cambio/', { periodo, moneda: m, tasa: parseFloat(tasas[m] || '0') })))
+      const actual = periodoActualLabel()
+      setPeriodo(actual)
       setMensaje(`Tipos de cambio para ${periodo} guardados`)
+      invalidateTiposCambioCache()
       cargar()
     } catch (err) {
       const e = err as { response?: { data?: { detail?: string } } }
@@ -48,18 +63,35 @@ export default function TiposCambio() {
   const labelStyle = { fontFamily: 'Red Hat Display, sans-serif', color: 'var(--c-text-3)' }
   const sectionTitle = { fontFamily: 'Red Hat Display, sans-serif', color: 'var(--c-text-3)', borderBottom: '1px solid var(--c-border)', paddingBottom: '12px', marginBottom: '16px' }
 
-  const navbarActions = (
-    <button onClick={handleGuardar} disabled={saving}
-      className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl text-white transition-all disabled:opacity-50"
-      style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)' }}>
-      <Save size={14} />
-      {saving ? 'Guardando…' : 'Guardar tipos de cambio'}
-    </button>
+  const pageToolbar = (
+    <div className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+      <div className="flex-shrink-0 min-w-[120px]">
+        <p className="text-[15px] font-bold leading-tight"
+          style={{ fontFamily: 'Red Hat Display, sans-serif', color: 'var(--c-text-1)', letterSpacing: '-0.01em' }}>
+          Tipos de cambio
+        </p>
+        <p className="text-[11px] mt-0.5" style={{ color: 'var(--c-text-3)' }}>
+          {periodo}
+        </p>
+      </div>
+      <div className="flex-1 min-w-[180px] flex justify-center" />
+      <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+        <button onClick={handleGuardar} disabled={saving}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl text-white transition-all disabled:opacity-50"
+          style={{ background: '#00ae8e', border: 'none', cursor: 'pointer' }}>
+          <Save size={14} />
+          <span className="hidden sm:inline">{saving ? 'Guardando…' : 'Guardar tipos de cambio'}</span>
+          <span className="sm:hidden">{saving ? '…' : 'Guardar'}</span>
+        </button>
+        <div className="w-px h-5 mx-0.5" style={{ background: 'var(--c-border)' }} />
+        <ThemeToggle />
+      </div>
+    </div>
   )
 
   return (
-    <Layout actions={navbarActions}>
-      <div className="grid grid-cols-2 gap-4">
+    <Layout hideNavbar toolbar={pageToolbar}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Form */}
         <div className="rounded-xl p-5" style={cardStyle}>
           <p className="text-[11px] font-semibold uppercase tracking-widest" style={sectionTitle}>
@@ -118,7 +150,7 @@ export default function TiposCambio() {
                   <div key={p} className="rounded-xl p-3" style={{ background: 'var(--c-surface-2)', border: '1px solid var(--c-border-2)' }}>
                     <p className="text-xs font-bold mb-3"
                       style={{ fontFamily: 'Red Hat Display, sans-serif', color: 'var(--c-text-2)' }}>{p}</p>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {tasasPeriodo.map(tc => (
                         <div key={tc.id} className="text-center">
                           <div className="text-[10px] font-semibold uppercase tracking-widest mb-1"

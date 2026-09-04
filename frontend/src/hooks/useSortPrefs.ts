@@ -37,5 +37,15 @@ export function useSortPrefs<K extends string>(
     localStorage.removeItem(`sort_${key}`)
   }
 
-  return { ...state, handleSort, clearSort }
+  const setSort = (sortKey: K | null, sortDir: SortDir = 'asc') => {
+    if (!sortKey) {
+      clearSort()
+      return
+    }
+    const next = { sortKey, sortDir }
+    localStorage.setItem(`sort_${key}`, JSON.stringify(next))
+    setState(next)
+  }
+
+  return { ...state, handleSort, clearSort, setSort }
 }

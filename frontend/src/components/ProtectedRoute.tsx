@@ -6,11 +6,18 @@ interface Props {
   roles?: string[]
 }
 
+function homeForRole(rol?: string) {
+  if (rol === 'actualizador_simulacion') return '/simulacion'
+  return '/precios'
+}
+
 export default function ProtectedRoute({ children, roles }: Props) {
   const { token, usuario } = useAuthStore()
 
   if (!token) return <Navigate to="/login" replace />
-  if (roles && usuario && !roles.includes(usuario.rol)) return <Navigate to="/dashboard" replace />
+  if (roles && usuario && !roles.includes(usuario.rol)) {
+    return <Navigate to={homeForRole(usuario.rol)} replace />
+  }
 
   return <>{children}</>
 }

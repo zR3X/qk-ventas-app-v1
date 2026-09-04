@@ -1,11 +1,17 @@
-import { useEffect, useState, useMemo } from 'react'
-import { Package, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Package, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import Layout from '../../components/Layout'
+import ThemeToggle from '../../components/ThemeToggle'
+import ToolbarSearch from '../../components/ToolbarSearch'
+import { useColumnFilters } from '../../hooks/useColumnFilters'
 import api from '../../services/api'
-import { useSearchStore } from '../../stores/searchStore'
 import { useSortPrefs } from '../../hooks/useSortPrefs'
 
 type MatSortKey = 'codigo' | 'nombre'
+type MatColFilterId = 'codigo' | 'nombre'
+
+const FILTERABLE_COLS: MatColFilterId[] = ['codigo', 'nombre']
+const COL_LABELS: Record<MatColFilterId, string> = { codigo: 'Código SAP', nombre: 'Nombre' }
 
 const PAGE_SIZE = 50
 
@@ -18,15 +24,35 @@ function SortIcon({ col, sortKey, sortDir }: { col: MatSortKey; sortKey: MatSort
     : <ChevronDown size={11} className="ml-1 inline" style={{ color: 'var(--c-accent)' }} />
 }
 
+function getColFilterValues(m: Material, col: MatColFilterId): string[] {
+  if (col === 'codigo') return m.codigo ? [m.codigo] : []
+  return m.nombre ? [m.nombre] : []
+}
+
 export default function Materiales() {
   const [materiales, setMateriales] = useState<Material[]>([])
   const [loading, setLoading]       = useState(true)
   const [pagina, setPagina]         = useState(1)
-  const busqueda = useSearchStore(s => s.query)
+  const [busqueda, setBusqueda]     = useState('')
   const { sortKey, sortDir, handleSort } = useSortPrefs<MatSortKey>('materiales', 'codigo', 'asc')
 
-  // Reset to page 1 when search or sort changes
-  useEffect(() => { setPagina(1) }, [busqueda, sortKey, sortDir])
+  const {
+    colFilterPanel,
+    renderFilterHeader,
+    filterRows,
+    colFiltersActivos,
+    clearAllColFilters,
+    clearColFilter,
+    selectedValuesForCol,
+    colFilterLabels,
+  } = useColumnFilters<MatColFilterId, Material>({
+    filterableCols: FILTERABLE_COLS,
+    data: materiales,
+    getValues: getColFilterValues,
+    colLabels: COL_LABELS,
+  })
+
+  useEffect(() => { setPagina(1) }, [busqueda, sortKey, sortDir, colFiltersActivos])
 
   useEffect(() => {
     api.get('/catalogos/materiales')
@@ -36,19 +62,22 @@ export default function Materiales() {
   }, [])
 
   const filtrados = useMemo(() => {
-    let data = materiales.filter(m =>
-      m.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      m.codigo.toLowerCase().includes(busqueda.toLowerCase())
-    )
+    let data = filterRows(materiales)
+    if (busqueda.trim()) {
+      const q = busqueda.toLowerCase()
+      data = data.filter(m =>
+        m.nombre.toLowerCase().includes(q) || m.codigo.toLowerCase().includes(q),
+      )
+    }
     if (sortKey) {
       data = [...data].sort((a, b) =>
         sortDir === 'asc'
           ? String(a[sortKey]).localeCompare(String(b[sortKey]))
-          : String(b[sortKey]).localeCompare(String(a[sortKey]))
+          : String(b[sortKey]).localeCompare(String(a[sortKey])),
       )
     }
     return data
-  }, [materiales, busqueda, sortKey, sortDir])
+  }, [materiales, busqueda, sortKey, sortDir, filterRows, colFiltersActivos])
 
   const paginas  = Math.max(1, Math.ceil(filtrados.length / PAGE_SIZE))
   const paginaActual = Math.min(pagina, paginas)
@@ -68,8 +97,33 @@ export default function Materiales() {
     cursor: 'pointer', userSelect: 'none',
   }
 
+  const pageToolbar = (
+    <div className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+      <div className="flex-shrink-0 min-w-[120px]">
+        <p className="text-[15px] font-bold leading-tight"
+          style={{ fontFamily: 'Red Hat Display, sans-serif', color: 'var(--c-text-1)', letterSpacing: '-0.01em' }}>
+          Materiales
+        </p>
+        <p className="text-[11px] mt-0.5" style={{ color: 'var(--c-text-3)' }}>
+          {loading
+            ? 'Cargando…'
+            : filtrados.length === materiales.length
+              ? `${materiales.length} materiales`
+              : `${filtrados.length} de ${materiales.length}`}
+          {!loading && paginas > 1 && ` · Pág. ${paginaActual} de ${paginas}`}
+        </p>
+      </div>
+      <div className="flex-1" />
+      <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+        <div className="w-px h-5 mx-0.5" style={{ background: 'var(--c-border)' }} />
+        <ThemeToggle />
+      </div>
+    </div>
+  )
+
   return (
-    <Layout>
+    <Layout hideNavbar toolbar={pageToolbar}>
+      {colFilterPanel}
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <p className="text-sm" style={{ color: 'var(--c-text-3)' }}>Cargando…</p>
@@ -77,15 +131,38 @@ export default function Materiales() {
       ) : (
         <div className="rounded-xl overflow-hidden" style={{ background: 'var(--c-surface)', border: '1px solid var(--c-border)' }}>
 
-          {/* Toolbar */}
-          <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: '1px solid var(--c-border)' }}>
-            <span className="text-xs" style={{ color: 'var(--c-text-3)' }}>
-              {filtrados.length === materiales.length
-                ? `${materiales.length} materiales`
-                : `${filtrados.length} de ${materiales.length}`}
-              {paginas > 1 && ` · Pág. ${paginaActual} de ${paginas}`}
-            </span>
+          <div className="px-3 py-2.5" style={{ borderBottom: '1px solid var(--c-border)' }}>
+            <ToolbarSearch
+              value={busqueda}
+              onChange={setBusqueda}
+              placeholder="Buscar por código o nombre…"
+            />
           </div>
+
+          {colFiltersActivos > 0 && (
+            <div className="px-3 py-2 flex flex-wrap items-center gap-1.5" style={{ borderBottom: '1px solid var(--c-border)' }}>
+              {FILTERABLE_COLS.map(col => {
+                const vals = selectedValuesForCol(col)
+                if (vals.length === 0) return null
+                return vals.map(value => (
+                  <button
+                    key={`${col}-${value}`}
+                    type="button"
+                    onClick={() => clearColFilter(col)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-lg"
+                    style={{ background: 'rgba(0,174,142,0.1)', color: 'var(--c-accent)', border: '1px solid rgba(0,174,142,0.25)', cursor: 'pointer' }}
+                  >
+                    <span className="opacity-70">{colFilterLabels[col]}:</span> {value}
+                    <X size={10} />
+                  </button>
+                ))
+              })}
+              <button type="button" onClick={clearAllColFilters} className="text-[11px] font-semibold ml-1"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--c-text-3)' }}>
+                Limpiar todo
+              </button>
+            </div>
+          )}
 
           <table className="w-full text-sm" style={{ tableLayout: 'fixed' }}>
             <colgroup>
@@ -94,12 +171,26 @@ export default function Materiales() {
             </colgroup>
             <thead>
               <tr>
-                <th style={thStyle} onClick={() => handleSort('codigo')}>
-                  Código SAP <SortIcon col="codigo" sortKey={sortKey} sortDir={sortDir} />
-                </th>
-                <th style={thStyle} onClick={() => handleSort('nombre')}>
-                  Nombre <SortIcon col="nombre" sortKey={sortKey} sortDir={sortDir} />
-                </th>
+                {renderFilterHeader('codigo', 'Código SAP', {
+                  thStyle,
+                  sortButton: (
+                    <button type="button" onClick={() => handleSort('codigo')}
+                      className="inline-flex items-center"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0, font: 'inherit' }}>
+                      Código SAP <SortIcon col="codigo" sortKey={sortKey} sortDir={sortDir} />
+                    </button>
+                  ),
+                })}
+                {renderFilterHeader('nombre', 'Nombre', {
+                  thStyle,
+                  sortButton: (
+                    <button type="button" onClick={() => handleSort('nombre')}
+                      className="inline-flex items-center"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0, font: 'inherit' }}>
+                      Nombre <SortIcon col="nombre" sortKey={sortKey} sortDir={sortDir} />
+                    </button>
+                  ),
+                })}
               </tr>
             </thead>
             <tbody>
@@ -116,7 +207,7 @@ export default function Materiales() {
                 <tr key={m.id} className="transition-colors" style={{ borderBottom: '1px solid var(--c-row-border)' }}>
                   <td className="px-4 py-3">
                     <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg"
-                      style={{ background: 'rgba(79,70,229,0.08)', color: 'var(--c-accent)', border: '1px solid rgba(79,70,229,0.15)' }}>
+                      style={{ background: 'rgba(0,174,142,0.08)', color: 'var(--c-accent)', border: '1px solid rgba(0,174,142,0.15)' }}>
                       {m.codigo}
                     </span>
                   </td>
@@ -126,7 +217,6 @@ export default function Materiales() {
             </tbody>
           </table>
 
-          {/* Pagination */}
           {paginas > 1 && (
             <div className="px-4 py-3 flex items-center justify-between"
               style={{ borderTop: '1px solid var(--c-border)' }}>
